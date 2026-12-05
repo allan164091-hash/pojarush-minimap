@@ -89,6 +89,10 @@ fn stored(cfg: &[(String, String)], key: &str, default: u32, max: u32) -> u32 {
 
 impl MiniMap {
     fn apply(&self) {
+        horizon_mod_sdk::info(&format!(
+            "minimap apply: shown={} corner={} size={}",
+            self.shown, self.corner, self.size
+        ));
         if self.shown {
             render::set_minimap(Some(Minimap {
                 corner: CORNERS[self.corner as usize],
@@ -185,6 +189,7 @@ impl MiniMap {
 
 impl Mod for MiniMap {
     fn init() -> Result<(Self, Registration), String> {
+        horizon_mod_sdk::info("minimap init");
         input::register_key(KEY, "Minimap", "key.keyboard.n")?;
         let cfg = load();
         let map = MiniMap {
