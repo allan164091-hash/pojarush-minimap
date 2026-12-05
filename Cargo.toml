@@ -1,0 +1,18 @@
+[package]
+name = "pojarush_minimap"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+horizon-mod-sdk = { git = "https://github.com/WandersTest3/Pojarush_Test3" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+
+[workspace]
