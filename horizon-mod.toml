@@ -1,0 +1,14 @@
+id = "pojarush_minimap"
+name = "PR Minimap"
+version = "0.1.0"
+description = "A map of the world around you in a corner of the screen. Press N to show or hide it. Settings for corner, size, zoom, rotation and shape."
+
+authors = ["Dirt"]
+api = "0.1"
+side = "client"
+capabilities = ["render", "input", "ui", "storage"]
+experimental = ["render", "input", "ui"]
+minecraft = "26.3"
+
+[translations.pt_br]
+description = "Um mapa do mundo ao seu redor em um canto da tela. Aperte N para mostrar ou esconder. Ajustes de canto, tamanho, zoom, rotação e formato."
