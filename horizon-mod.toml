@@ -1,6 +1,6 @@
 id = "pojarush_minimap"
 name = "PR Minimap"
-version = "0.1.0"
+version = "1.0.0"
 description = "A map of the world around you in a corner of the screen. Press N to show or hide it. Settings for corner, size, zoom, rotation and shape."
 
 authors = ["Dirt"]
