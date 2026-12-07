@@ -1,10 +1,12 @@
 use horizon_mod_sdk::{
     Mod, Registration,
+    game,
     input::{self, Event},
     render::{self, Corner, Minimap},
     storage,
     ui::{self, ButtonWidget, SliderWidget, WidgetV2 as Widget},
 };
+use std::cell::Cell;
 
 const FILE: &str = "pojarush_minimap.txt";
 const KEY: &str = "toggle";
@@ -24,6 +26,9 @@ const SIZE_STEP: u32 = 8;
 const SIZE_STEPS: u32 = 30;
 // Blocks per map pixel: 0.5 to 4.0 in steps of 0.5 (positions 0 to 7).
 const SCALE_STEPS: u32 = 7;
+
+// Gap between the map and the screen edge, in GUI pixels.
+const MARGIN: f32 = 2.0;
 
 const CORNERS: [Corner; 4] = [
     Corner::TopLeft,
@@ -57,6 +62,16 @@ fn corner_name(i: u32) -> &'static str {
     }
 }
 
+fn letter(text: &str, x: f32, y: f32, color: u32) -> render::Shape {
+    render::Shape::Text(render::TextShape {
+        text: text.to_owned(),
+        at: render::Point { x, y: y - 4.0 },
+        color,
+        centered: true,
+        shadow: true,
+    })
+}
+
 struct MiniMap {
     shown: bool,
     corner: u32,
@@ -64,6 +79,10 @@ struct MiniMap {
     scale: u32,
     rotate: bool,
     round: bool,
+    // Compass letters.
+    dirty: Cell<bool>,
+    drawn: bool,
+    last: [f32; 3],
 }
 
 fn load() -> Vec<(String, String)> {
@@ -93,6 +112,7 @@ impl MiniMap {
             "minimap apply: shown={} corner={} size={}",
             self.shown, self.corner, self.size
         ));
+        self.dirty.set(true);
         if self.shown {
             render::set_minimap(Some(Minimap {
                 corner: CORNERS[self.corner as usize],
@@ -104,6 +124,64 @@ impl MiniMap {
         } else {
             render::set_minimap(None);
         }
+    }
+
+    /// E, S and W (and N when the map is fixed) around the map's rim.
+    fn compass(&mut self) {
+        if !self.shown {
+            if self.drawn {
+                render::set_hud(&[]);
+                self.drawn = false;
+            }
+            return;
+        }
+        let Some(player) = game::get_player() else {
+            return;
+        };
+        let yaw = player.yaw;
+        let (w, h) = render::gui_size();
+        if !self.dirty.get()
+            && self.drawn
+            && (yaw - self.last[0]).abs() < 0.25
+            && w == self.last[1]
+            && h == self.last[2]
+        {
+            return;
+        }
+
+        let s = (SIZE_MIN + self.size * SIZE_STEP) as f32;
+        let (x0, y0) = match self.corner {
+            0 => (MARGIN, MARGIN),
+            1 => (w - MARGIN - s, MARGIN),
+            2 => (MARGIN, h - MARGIN - s),
+            _ => (w - MARGIN - s, h - MARGIN - s),
+        };
+        let (cx, cy) = (x0 + s / 2.0, y0 + s / 2.0);
+        let r = s * 0.44;
+        // The direction that points up on the map, as a yaw: the player's
+        // when the map turns, north (180) when it stays fixed.
+        let facing = if self.rotate { yaw } else { 180.0 };
+
+        let dirs: [(&str, f32, u32); 4] = [
+            ("N", 180.0, 0xFF5555),
+            ("E", 270.0, 0xFFFFFF),
+            ("S", 0.0, 0xFFFFFF),
+            ("W", 90.0, 0xFFFFFF),
+        ];
+        let mut shapes = Vec::new();
+        for (name, d, color) in dirs {
+            // The game draws its own N on a map that turns.
+            if self.rotate && name == "N" {
+                continue;
+            }
+            let a = (d - facing).to_radians();
+            shapes.push(letter(name, cx + r * a.sin(), cy - r * a.cos(), color));
+        }
+        render::set_hud(&shapes);
+
+        self.last = [yaw, w, h];
+        self.dirty.set(false);
+        self.drawn = true;
     }
 
     fn save(&self) {
@@ -199,10 +277,13 @@ impl Mod for MiniMap {
             scale: stored(&cfg, "scale", D_SCALE, SCALE_STEPS),
             rotate: stored(&cfg, "rotate", u32::from(D_ROTATE), 1) == 1,
             round: stored(&cfg, "round", u32::from(D_ROUND), 1) == 1,
+            dirty: Cell::new(true),
+            drawn: false,
+            last: [f32::NAN; 3],
         };
         map.apply();
         map.page();
-        Ok((map, Registration::new().on_tick()))
+        Ok((map, Registration::new().on_tick().on_frame()))
     }
 
     fn tick(&mut self, _tick: u64) {
@@ -216,6 +297,10 @@ impl Mod for MiniMap {
                 }
             }
         }
+    }
+
+    fn frame(&mut self, _seconds: f32) {
+        self.compass();
     }
 
     fn ui_select(&mut self, id: u32, row: u32) {
