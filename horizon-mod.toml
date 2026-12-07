@@ -6,7 +6,7 @@ description = "A map of the world around you in a corner of the screen. Press N 
 authors = ["Dirt"]
 api = "0.1"
 side = "client"
-capabilities = ["render", "input", "ui", "storage"]
+capabilities = ["game-read", "render", "input", "ui", "storage"]
 experimental = ["render", "input", "ui"]
 minecraft = "26.3"
 
